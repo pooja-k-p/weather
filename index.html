@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skyline Weather</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <header>
+            <h2> WEATHER</h2>
+            <p>Discover the weather around you</p>
+        </header>
+
+        <div class="search">
+            <input
+                type="text"
+                id="cityInput"
+                placeholder="Enter city name..."
+            >
+            <button id="searchBtn">Search</button>
+        </div>
+
+        <p id="errorMessage"></p>
+
+        <div class="weather" id="weatherResult" hidden>
+
+            <p class="label">CURRENT WEATHER</p>
+
+            <h2 id="cityName">City</h2>
+
+            <div id="weatherEmoji" class="weather-emoji">🌤️</div>
+
+            <h1 id="temperature">--°C</h1>
+
+            <p id="description">Weather condition</p>
+
+            <div class="details">
+
+                <div class="detail-box">
+                    <span>💧</span>
+                    <div>
+                        <h3 id="humidity">--%</h3>
+                        <p>Humidity</p>
+                    </div>
+                </div>
+
+                <div class="detail-box">
+                    <span>🌬️</span>
+                    <div>
+                        <h3 id="wind">-- km/h</h3>
+                        <p>Wind Speed</p>
+                    </div>
+                </div>
+
+                <div class="detail-box">
+                    <span>🌡️</span>
+                    <div>
+                        <h3 id="feelsLike">--°C</h3>
+                        <p>Feels Like</p>
+                    </div>
+                </div>
+
+                <div class="detail-box">
+                    <span>📊</span>
+                    <div>
+                        <h3 id="pressure">-- hPa</h3>
+                        <p>Pressure</p>
+                    </div>
+                </div>
+
+                <div class="detail-box">
+                    <span>👁️</span>
+                    <div>
+                        <h3 id="visibility">-- km</h3>
+                        <p>Visibility</p>
+                    </div>
+                </div>
+
+                <div class="detail-box">
+                    <span>☁️</span>
+                    <div>
+                        <h3 id="clouds">--%</h3>
+                        <p>Cloudiness</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+
+    </div>
+
+
+    <script>
+
+        const cityInput = document.getElementById("cityInput");
+        const searchBtn = document.getElementById("searchBtn");
+
+        const weatherResult = document.getElementById("weatherResult");
+        const errorMessage = document.getElementById("errorMessage");
+
+
+        // Convert weather codes into descriptions and emojis
+        function getWeatherInfo(code) {
+
+            const weatherCodes = {
+                0: ["Clear sky", "☀️"],
+                1: ["Mainly clear", "🌤️"],
+                2: ["Partly cloudy", "⛅"],
+                3: ["Overcast", "☁️"],
+                45: ["Fog", "🌫️"],
+                48: ["Rime fog", "🌫️"],
+                51: ["Light drizzle", "🌦️"],
+                53: ["Moderate drizzle", "🌦️"],
+                55: ["Heavy drizzle", "🌧️"],
+                61: ["Light rain", "🌦️"],
+                63: ["Moderate rain", "🌧️"],
+                65: ["Heavy rain", "🌧️"],
+                71: ["Light snowfall", "🌨️"],
+                73: ["Moderate snowfall", "❄️"],
+                75: ["Heavy snowfall", "❄️"],
+                80: ["Rain showers", "🌧️"],
+                81: ["Moderate rain showers", "🌧️"],
+                82: ["Heavy rain showers", "⛈️"],
+                95: ["Thunderstorm", "⛈️"],
+                96: ["Thunderstorm with hail", "⛈️"],
+                99: ["Heavy thunderstorm with hail", "⛈️"]
+            };
+
+            return weatherCodes[code] || ["Unknown weather", "🌤️"];
+        }
+
+
+        // Search weather for a city
+        async function checkWeather() {
+
+            const city = cityInput.value.trim();
+
+            if (city === "") {
+                errorMessage.innerText = "Please enter a city name";
+                weatherResult.hidden = true;
+                return;
+            }
+
+            try {
+
+                errorMessage.innerText = "";
+                weatherResult.hidden = true;
+
+                searchBtn.disabled = true;
+                searchBtn.innerText = "Loading...";
+
+
+                // Step 1: Get city coordinates
+                const geoUrl =
+                    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+
+                const geoResponse = await fetch(geoUrl);
+
+                if (!geoResponse.ok) {
+                    throw new Error("Unable to find the city");
+                }
+
+                const geoData = await geoResponse.json();
+
+                if (!geoData.results || geoData.results.length === 0) {
+                    throw new Error("City not found. Try another city.");
+                }
+
+                const place = geoData.results[0];
+
+                const latitude = place.latitude;
+                const longitude = place.longitude;
+
+
+                // Step 2: Get current weather using coordinates
+                const weatherUrl =
+                    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m&timezone=auto`;
+
+                const weatherResponse = await fetch(weatherUrl);
+
+                if (!weatherResponse.ok) {
+                    throw new Error("Unable to fetch weather data");
+                }
+
+                const weatherData = await weatherResponse.json();
+
+                const current = weatherData.current;
+
+                const weatherInfo = getWeatherInfo(current.weather_code);
+
+
+                // Step 3: Display weather details
+                document.getElementById("cityName").innerText =
+                    `${place.name}, ${place.country}`;
+
+                document.getElementById("temperature").innerText =
+                    Math.round(current.temperature_2m) + "°C";
+
+                document.getElementById("description").innerText =
+                    weatherInfo[0];
+
+                document.getElementById("weatherEmoji").innerText =
+                    weatherInfo[1];
+
+                document.getElementById("humidity").innerText =
+                    current.relative_humidity_2m + "%";
+
+                document.getElementById("wind").innerText =
+                    current.wind_speed_10m + " km/h";
+
+                document.getElementById("feelsLike").innerText =
+                    Math.round(current.apparent_temperature) + "°C";
+
+                document.getElementById("pressure").innerText =
+                    Math.round(current.pressure_msl) + " hPa";
+
+                document.getElementById("visibility").innerText =
+                    "N/A";
+
+                document.getElementById("clouds").innerText =
+                    current.cloud_cover + "%";
+
+
+                weatherResult.hidden = false;
+
+            }
+
+            catch (error) {
+
+                errorMessage.innerText = error.message;
+
+                console.log("Weather Error:", error);
+
+            }
+
+            finally {
+
+                searchBtn.disabled = false;
+                searchBtn.innerText = "Search";
+
+            }
+
+        }
+
+
+        // Search button
+        searchBtn.addEventListener("click", checkWeather);
+
+
+        // Enter key
+        cityInput.addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter") {
+                checkWeather();
+            }
+
+        });
+
+    </script>
+
+</body>
+</html>
